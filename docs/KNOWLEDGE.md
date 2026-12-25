@@ -42,4 +42,5 @@
 
 ## 📥 第四層：近期討論收件區（待壓縮）
 
-- （目前無）
+- `2026-12-25`｜首版 `v001 · Beta` 已推送 `peterkuo/block-zen`（`ab8fe55`），GitHub Pages API 回報 `built`，已入 `directory_queue` `id: 14`；`.github/workflows/verify.yml` 因目前 OAuth token 缺 `workflow` scope 先移除，日後視需要補回。
+- `2026-12-25`｜`prefers-reduced-motion: reduce` 踩坑｜無頭 Edge 預設觸發 `prefers-reduced-motion: reduce`，使 `* { transition-duration: 0.01ms !important }` 導致 `.drag-ghost` 在同步量測 `getBoundingClientRect()` 時還停在舊矩陣；於 `.drag-ghost` 明確宣告 `transition: none !important` 後跟手零延遲。`[promote:family]`

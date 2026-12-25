@@ -28,7 +28,8 @@
 - 18 語系 `tools/directory-names.json` 已填齊並通過 `validateDirectoryNames`。
 
 ## 共用 webApps.html 與 GitHub 公開 webApps 目錄各自的登記及驗收狀態
-- 狀態：待 GitHub Pages 部署完成後執行 `node tools/publish-app.mjs block-zen --publish --queue` 入佇列同步。
+- 本機 `catalog.local`：已執行 `node tools/catalog.mjs --add block-zen "原木無重力方塊"`（`--refresh` 因本機 4417 清單服務未啟動回傳 `fetch failed`，待啟動服務後自動刷新）。
+- GitHub 公開目錄投遞箱：已入 `directory_queue`（`id: 14`，`status: pending`，`version: v001`，`url: https://peterkuo.github.io/block-zen/`，`sha: ab8fe55603771abe15a64ccab8fbc3f6e7e19a68`），待 `webApps` 專屬窗口 `flush`。
 
 ## 本機預覽、測試、建置及發布指令
 - 圖示：`node tools/icons.mjs`
@@ -45,7 +46,8 @@
 - 備註：目前 GitHub CLI OAuth token 未含 `workflow` scope，已自首推移除 `.github/workflows/verify.yml`（本地 `tools/verify.mjs` 與 `tools/smoke.mjs` 均已全過）；日後授權 `workflow` scope 後可再自 `webapp-kit/template` 補回。
 
 ## 如何查核線上版本與本機待發布內容
-- 正式站建置完成後將比對 `git rev-parse HEAD`、`git ls-remote origin refs/heads/main` 與 `version.js` / `offline.html` HTTP 200。
+- 遠端推送：`origin/main` 與本機 `HEAD` 一致（初始部署 `ab8fe55603771abe15a64ccab8fbc3f6e7e19a68`）。
+- Pages 部署查證：GitHub Pages API `repos/peterkuo/block-zen/pages/builds/latest` 回報 `status: built`、`commit: ab8fe55603771abe15a64ccab8fbc3f6e7e19a68`、`https_enforced: true`；本機網路暫時連線 `peterkuo.github.io:443` 逾時（連同 `webApps` 亦逾時），尚未完成本機直接 HTTP 200 抽驗，待網路恢復後補跑 `node tools/smoke.mjs --url https://peterkuo.github.io/block-zen/`。
 
 ## 統計、搜尋驗證及索引狀態
 - GoatCounter：`https://taione.goatcounter.com/count?p=/block-zen/&t=block-zen`，僅限正式站線上瀏覽觸發一次，排除本機、離線單檔與參數。
@@ -60,5 +62,8 @@
 - 實機待測：iOS Safari 加入主畫面後頂端安全區清晰度、單手拇指 40px 偏移手感與靜音鍵行為；Android Chrome 安裝模式。
 
 ## 已知限制與下一步
-- 已知限制：本機開發、驗收與 Git 首次提交已完成；`gh-throttle` 顯示 `createRepository` 處於 GitHub secondary rate limit 冷卻至 `2026-12-25T07:52:24.046Z`。
-- 下一步：等待計時器喚醒後執行 `gh-throttle.mjs acquire` → 建立 GitHub 公開倉 `peterkuo/block-zen` → 推送 `main` → 啟用 Pages → 驗證線上 `version.js`／`offline.html` → 執行 `publish-app.mjs block-zen --publish --queue` 入目錄佇列 → 收尾釋放鎖並自動 archive 本對話。
+- 已知限制：
+  - 目前 GitHub CLI OAuth token 未含 `workflow` scope，已移除 `.github/workflows/verify.yml`（不影響 Pages 部署，本地驗收全過）。
+  - 本機網路連線 `peterkuo.github.io:443` 暫時逾時（已透過 Pages API 確認 `ab8fe55` 為 `built`），待網路恢復後補測線上 `smoke.mjs --url` 與 4417 `--refresh`。
+  - 公開目錄已入投遞佇列 `id: 14`，待 `webApps` 專屬窗口執行 `flush` 合併上線。
+- 下一步：待使用者實機體驗 iOS/Android 手感與 40px 偏移回饋；日後若移除 `Beta` 轉正，再依流程編 `v002` 並自動封存 `v001`。
