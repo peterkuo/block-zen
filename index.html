@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f3efe6">
+  <meta name="description" content="Block Zen — a calm offline 9×9 wooden block puzzle with daily seeds, combo clears, and auto-save.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Block Zen">
+  <meta property="og:description" content="A calm offline 9×9 wooden block puzzle. Drag blocks to fill rows, columns, or 3×3 boxes with no timer.">
+  <meta property="og:url" content="https://peterkuo.github.io/block-zen/">
+  <title>Block Zen</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand-group">
+        <strong id="appTitle">Block Zen</strong>
+        <span class="meta-text" dir="ltr"><span id="version">v001 · Beta</span> <span class="byline">by TaiOne</span></span>
+      </div>
+      <div class="header-actions">
+        <button id="share" type="button" class="icon-btn" aria-label="Share">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12"></path>
+            <path d="M7.5 7.5 12 3l4.5 4.5"></path>
+            <path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"></path>
+          </svg>
+        </button>
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div id="errorBanner" class="error-banner" role="alert" hidden>
+      <span id="errorText" data-text="errorNotice">Something went wrong. Your saved board is kept safe.</span>
+      <button id="errorReload" type="button" data-text="reload">Reload</button>
+    </div>
+
+    <div class="game-layout">
+      <div class="board-column">
+        <div class="board-frame">
+          <div id="board" class="board" role="grid" aria-label="9×9 block board"></div>
+          <div id="gameover" class="gameover-overlay" hidden>
+            <div class="gameover-card" role="region" aria-labelledby="gameoverTitle">
+              <h2 id="gameoverTitle" data-text="noMoves">No moves left</h2>
+              <div class="summary-grid">
+                <div>
+                  <span class="stat-label" data-text="score">Score</span>
+                  <strong id="finalScore" class="stat-num" dir="ltr">0</strong>
+                </div>
+                <div>
+                  <span class="stat-label" data-text="best">Best</span>
+                  <strong id="finalBest" class="stat-num" dir="ltr">0</strong>
+                </div>
+                <div>
+                  <span class="stat-label" data-text="lines">Lines</span>
+                  <strong id="finalLines" class="stat-num" dir="ltr">0</strong>
+                </div>
+                <div>
+                  <span class="stat-label" data-text="maxCombo">Max Combo</span>
+                  <strong id="finalCombo" class="stat-num" dir="ltr">0</strong>
+                </div>
+              </div>
+              <div class="gameover-actions">
+                <button id="retryShare" type="button" class="secondary-btn" data-text="shareScore">Share score</button>
+                <button id="retryBtn" type="button" class="primary-btn" data-text="playAgain">Play again</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="side-column">
+        <section class="status-panel" aria-label="Score and mode">
+          <div class="mode-row">
+            <div class="mode-switch" role="group" aria-label="Mode">
+              <button id="modeEndless" type="button" class="mode-btn" aria-pressed="true">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"></path>
+                </svg>
+                <span data-text="endless">Endless</span>
+              </button>
+              <button id="modeDaily" type="button" class="mode-btn" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="16" rx="2.5"></rect>
+                  <path d="M8 3v4M16 3v4M3 10h18"></path>
+                </svg>
+                <span data-text="daily">Daily</span>
+              </button>
+            </div>
+            <div class="utility-actions">
+              <button id="undo" type="button" class="icon-btn" aria-label="Undo" disabled>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 14 4 9l5-5"></path>
+                  <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path>
+                </svg>
+              </button>
+              <button id="newGame" type="button" class="icon-btn" aria-label="New game">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                  <path d="M3 3v5h5"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="score-row">
+            <div class="score-cell">
+              <span class="stat-label" data-text="score">Score</span>
+              <output id="score" class="stat-num" dir="ltr">0</output>
+            </div>
+            <div class="score-cell">
+              <span class="stat-label" id="bestLabel" data-text="best">Best</span>
+              <output id="best" class="stat-num" dir="ltr">0</output>
+            </div>
+            <div class="score-cell combo-cell">
+              <span class="stat-label" data-text="combo">Combo</span>
+              <output id="combo" class="stat-num combo-val" dir="ltr">—</output>
+            </div>
+          </div>
+          <div class="seed-row">
+            <span id="seedLabel" class="seed-badge" dir="ltr"></span>
+            <span id="hintLine" class="hint-line" role="status" aria-live="polite"></span>
+          </div>
+        </section>
+
+        <section id="tray" class="tray-panel" aria-label="Block tray">
+          <button id="slot0" type="button" class="tray-slot" data-slot="0" aria-label="Piece 1"></button>
+          <button id="slot1" type="button" class="tray-slot" data-slot="1" aria-label="Piece 2"></button>
+          <button id="slot2" type="button" class="tray-slot" data-slot="2" aria-label="Piece 3"></button>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <div id="dragGhost" class="drag-ghost" aria-hidden="true" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-header">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" class="icon-btn" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18"></path>
+        </svg>
+      </button>
+    </form>
+
+    <div class="help-section">
+      <p data-text="rulePlay"></p>
+      <p data-text="ruleClear"></p>
+      <p data-text="ruleModes"></p>
+      <p data-text="ruleSave"></p>
+    </div>
+
+    <div class="pref-section">
+      <h3 data-text="settings">Settings</h3>
+      <label class="pref-row" for="soundToggle">
+        <span data-text="soundLabel">Soft wood sound</span>
+        <input id="soundToggle" type="checkbox">
+      </label>
+      <div id="shareFallback" class="share-fallback" hidden>
+        <label for="shareText" data-text="shareFallbackLabel">Copy share text</label>
+        <textarea id="shareText" rows="2" readonly></textarea>
+      </div>
+    </div>
+
+    <!-- web:install -->
+    <div class="install-section">
+      <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+      <p data-text="browserUpdates"></p>
+      <span id="updateStatus" role="status"></span>
+      <a id="offline" href="./offline.html" download="block-zen.html">
+        <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+      </a>
+      <p data-text="downloadHelp"></p>
+      <details id="versions">
+        <summary data-text="pastTitle">Version history</summary>
+        <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+        <p data-text="pastHint"></p>
+        <p id="versionNotice" role="status" hidden></p>
+        <ul id="pastVersions"></ul>
+        <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+      </details>
+      <h3>iPhone / iPad</h3>
+      <p data-text="installApple"></p>
+      <h3>Android</h3>
+      <p data-text="installAndroid"></p>
+    </div>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <p class="other-apps-row"><a id="otherApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">Explore more apps by TaiOne ↗</a></p>
+      <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+    </footer>
+  </dialog>
+
+  <dialog id="confirmDialog" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle" data-text="confirmNewTitle">Start a new game?</h2>
+    <p data-text="confirmNewBody"></p>
+    <div class="confirm-actions">
+      <button id="confirmCancel" type="button" class="secondary-btn" data-text="cancel">Cancel</button>
+      <button id="confirmOk" type="button" class="primary-btn" data-text="startNew">New game</button>
+    </div>
+  </dialog>
+</body>
+</html>
