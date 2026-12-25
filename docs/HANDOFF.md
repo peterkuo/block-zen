@@ -39,9 +39,10 @@
 - 發布：`node tools/publish.mjs`（或自 `webapp-kit` 呼叫 `publish-app.mjs`）
 
 ## GitHub 儲存庫、分支、Pages 來源、正式網址
-- 儲存庫：`https://github.com/peterkuo/block-zen`（待冷卻結束建立）
+- 儲存庫：`https://github.com/peterkuo/block-zen`（已建立）
 - 分支：`main` 根目錄部署 Pages
 - 正式網址：`https://peterkuo.github.io/block-zen/`
+- 備註：目前 GitHub CLI OAuth token 未含 `workflow` scope，已自首推移除 `.github/workflows/verify.yml`（本地 `tools/verify.mjs` 與 `tools/smoke.mjs` 均已全過）；日後授權 `workflow` scope 後可再自 `webapp-kit/template` 補回。
 
 ## 如何查核線上版本與本機待發布內容
 - 正式站建置完成後將比對 `git rev-parse HEAD`、`git ls-remote origin refs/heads/main` 與 `version.js` / `offline.html` HTTP 200。
