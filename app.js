@@ -157,6 +157,7 @@ let score = 0;
       score: 0,
       combo: 0,
       maxCombo: 0,
+      movesSinceClear: 0,
       lines: 0,
       status: 'playing',
       undo: null
@@ -207,6 +208,7 @@ let score = 0;
         score: num(raw.undo.score),
         combo: num(raw.undo.combo),
         maxCombo: num(raw.undo.maxCombo),
+        movesSinceClear: num(raw.undo.movesSinceClear),
         lines: num(raw.undo.lines),
         rngState: (raw.undo.rngState >>> 0),
         status: raw.undo.status === 'gameover' ? 'gameover' : 'playing'
@@ -221,10 +223,18 @@ let score = 0;
       score: num(raw.score),
       combo: num(raw.combo),
       maxCombo: num(raw.maxCombo),
+      movesSinceClear: num(raw.movesSinceClear),
       lines: num(raw.lines),
       status: raw.status === 'gameover' ? 'gameover' : 'playing',
       undo
     };
+  }
+
+  function pruneDailyArchive(archive) {
+    const keys = Object.keys(archive).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort().reverse();
+    const out = {};
+    for (const k of keys.slice(0, 14)) out[k] = archive[k];
+    return out;
   }
 
   function loadStore() {
@@ -239,41 +249,58 @@ let score = 0;
       dailyBests: {},
       runs: {
         endless: createRun('endless', ''),
-        daily: createRun('daily', activeDay)
+        daily: createRun('daily', today),
+        dailyArchive: {}
       }
     };
     const raw = safeGet(STATE_KEY);
-    if (!raw) return base;
-    try {
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object') return base;
-      base.mode = hash.mode || (parsed.mode === 'daily' ? 'daily' : 'endless');
-      base.sound = typeof parsed.sound === 'boolean' ? parsed.sound : true;
-      base.bestEndless = Number.isInteger(parsed.bestEndless) && parsed.bestEndless >= 0 ? parsed.bestEndless : 0;
-      if (parsed.dailyBests && typeof parsed.dailyBests === 'object' && !Array.isArray(parsed.dailyBests)) {
-        for (const [k, v] of Object.entries(parsed.dailyBests)) {
-          if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isInteger(v) && v >= 0 && v < 1e9) {
-            base.dailyBests[k] = v;
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          base.mode = hash.mode || (parsed.mode === 'daily' ? 'daily' : 'endless');
+          base.sound = typeof parsed.sound === 'boolean' ? parsed.sound : true;
+          base.bestEndless = Number.isInteger(parsed.bestEndless) && parsed.bestEndless >= 0 ? parsed.bestEndless : 0;
+          if (parsed.dailyBests && typeof parsed.dailyBests === 'object' && !Array.isArray(parsed.dailyBests)) {
+            for (const [k, v] of Object.entries(parsed.dailyBests)) {
+              if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isInteger(v) && v >= 0 && v < 1e9) {
+                base.dailyBests[k] = v;
+              }
+            }
+          }
+          if (parsed.runs && typeof parsed.runs === 'object') {
+            base.runs.endless = sanitizeRun(parsed.runs.endless, 'endless', '');
+            if (parsed.runs.dailyArchive && typeof parsed.runs.dailyArchive === 'object' && !Array.isArray(parsed.runs.dailyArchive)) {
+              for (const [k, v] of Object.entries(parsed.runs.dailyArchive)) {
+                if (/^\d{4}-\d{2}-\d{2}$/.test(k)) {
+                  base.runs.dailyArchive[k] = sanitizeRun(v, 'daily', k);
+                }
+              }
+            }
+            const savedDaily = parsed.runs.daily;
+            if (savedDaily && typeof savedDaily.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(savedDaily.day)) {
+              if (savedDaily.day === today) {
+                base.runs.daily = sanitizeRun(savedDaily, 'daily', today);
+              } else if (!base.runs.dailyArchive[savedDaily.day]) {
+                base.runs.dailyArchive[savedDaily.day] = sanitizeRun(savedDaily, 'daily', savedDaily.day);
+              }
+            }
           }
         }
-      }
-      if (parsed.runs && typeof parsed.runs === 'object') {
-        base.runs.endless = sanitizeRun(parsed.runs.endless, 'endless', '');
-        const savedDaily = parsed.runs.daily;
-        if (savedDaily && savedDaily.day === activeDay) {
-          base.runs.daily = sanitizeRun(savedDaily, 'daily', activeDay);
-        } else {
-          base.runs.daily = createRun('daily', activeDay);
-        }
-      }
-      return base;
-    } catch {
-      return base;
+      } catch {}
     }
+    if (activeDay !== today && !base.runs.dailyArchive[activeDay]) {
+      base.runs.dailyArchive[activeDay] = createRun('daily', activeDay);
+    }
+    base.runs.dailyArchive = pruneDailyArchive(base.runs.dailyArchive);
+    return { store: base, activeDailyDay: activeDay };
   }
 
-  const store = loadStore();
+  const loaded = loadStore();
+  const store = loaded.store;
+  let activeDailyDay = loaded.activeDailyDay;
   let selectedSlot = -1;
+  let kbActive = false;
   let kbRow = 4;
   let kbCol = 4;
   let hintTimer = null;
@@ -284,12 +311,28 @@ let score = 0;
   let audioCtx = null;
 
   function activeRun() {
-    return store.mode === 'daily' ? store.runs.daily : store.runs.endless;
+    if (store.mode !== 'daily') return store.runs.endless;
+    const today = getTodayString();
+    if (activeDailyDay === today) {
+      if (store.runs.daily.day !== today) {
+        if (store.runs.daily.day && /^\d{4}-\d{2}-\d{2}$/.test(store.runs.daily.day)) {
+          store.runs.dailyArchive[store.runs.daily.day] = store.runs.daily;
+          store.runs.dailyArchive = pruneDailyArchive(store.runs.dailyArchive);
+        }
+        store.runs.daily = createRun('daily', today);
+      }
+      return store.runs.daily;
+    }
+    if (!store.runs.dailyArchive[activeDailyDay]) {
+      store.runs.dailyArchive[activeDailyDay] = createRun('daily', activeDailyDay);
+      store.runs.dailyArchive = pruneDailyArchive(store.runs.dailyArchive);
+    }
+    return store.runs.dailyArchive[activeDailyDay];
   }
 
   function currentBest() {
     if (store.mode === 'daily') {
-      const day = store.runs.daily.day || getTodayString();
+      const day = activeRun().day || activeDailyDay || getTodayString();
       return store.dailyBests[day] || 0;
     }
     return store.bestEndless;
@@ -297,7 +340,7 @@ let score = 0;
 
   function updateBest(val) {
     if (store.mode === 'daily') {
-      const day = store.runs.daily.day || getTodayString();
+      const day = activeRun().day || activeDailyDay || getTodayString();
       if (val > (store.dailyBests[day] || 0)) store.dailyBests[day] = val;
     } else if (val > store.bestEndless) {
       store.bestEndless = val;
@@ -305,6 +348,7 @@ let score = 0;
   }
 
   function saveStore() {
+    store.runs.dailyArchive = pruneDailyArchive(store.runs.dailyArchive || {});
     safeSet(STATE_KEY, JSON.stringify({
       schemaVersion: SCHEMA_VERSION,
       mode: store.mode,
@@ -468,6 +512,33 @@ let score = 0;
     }
   }
 
+  function centerAnchorForCell(pieceId, r, c) {
+    const piece = PIECE_MAP[pieceId];
+    if (!piece) return [r, c];
+    const dims = pieceDims(piece);
+    return [r - Math.floor(dims.rows / 2), c - Math.floor(dims.cols / 2)];
+  }
+
+  boardEl.addEventListener('pointermove', e => {
+    if (selectedSlot === -1 || dragState || e.pointerType !== 'mouse') return;
+    const cell = e.target?.closest?.('.cell');
+    if (!cell) return;
+    const r = Number(cell.dataset.row);
+    const c = Number(cell.dataset.col);
+    const run = activeRun();
+    const pieceId = run.tray[selectedSlot];
+    if (!pieceId) return;
+    kbActive = false;
+    const [ar, ac] = centerAnchorForCell(pieceId, r, c);
+    showPreviewAt(selectedSlot, ar, ac);
+  });
+
+  boardEl.addEventListener('pointerleave', () => {
+    if (selectedSlot !== -1 && !dragState && !kbActive) {
+      clearPreviewClasses();
+    }
+  });
+
   function showHint(text) {
     const node = el('hintLine');
     if (!node) return;
@@ -480,9 +551,19 @@ let score = 0;
     const node = el('toast');
     if (!node) return;
     node.textContent = text;
-    node.hidden = false;
+    if (typeof node.showPopover === 'function') {
+      try { node.hidePopover(); } catch {}
+      try { node.showPopover(); } catch { node.setAttribute('data-open', 'true'); }
+    } else {
+      node.setAttribute('data-open', 'true');
+    }
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { node.hidden = true; }, 1850);
+    toastTimer = setTimeout(() => {
+      if (typeof node.hidePopover === 'function') {
+        try { node.hidePopover(); } catch {}
+      }
+      node.removeAttribute('data-open');
+    }, 1850);
   }
 
   function renderPieceVisual(pieceId, tilePx) {
@@ -515,7 +596,7 @@ let score = 0;
         cell.classList.remove('filled', 'tone-1', 'tone-2', 'tone-3', 'tone-4', 'tone-5', 'clearing', 'kb-focus');
         if (val > 0) cell.classList.add('filled', 'tone-' + val);
         if (clearingKeys.has(idx)) cell.classList.add('clearing');
-        if (selectedSlot !== -1 && r === kbRow && c === kbCol) cell.classList.add('kb-focus');
+        if (selectedSlot !== -1 && kbActive && r === kbRow && c === kbCol) cell.classList.add('kb-focus');
       }
     }
   }
@@ -559,9 +640,12 @@ let score = 0;
     el('modeEndless').setAttribute('aria-pressed', String(store.mode === 'endless'));
     el('modeDaily').setAttribute('aria-pressed', String(store.mode === 'daily'));
     el('undo').disabled = !run.undo;
-    el('seedLabel').textContent = store.mode === 'daily'
-      ? t('dailySeed', { day: run.day || getTodayString() })
-      : t('endlessSeed');
+    const isDaily = store.mode === 'daily';
+    const dayStr = run.day || activeDailyDay || getTodayString();
+    const isPastDay = isDaily && dayStr !== getTodayString();
+    el('dailyMeta').hidden = !isDaily;
+    el('seedLabel').textContent = isDaily ? t('dailySeed', { day: dayStr }) : '';
+    el('returnToday').hidden = !isPastDay;
     el('soundToggle').checked = store.sound;
 
     const gameover = el('gameover');
@@ -571,6 +655,7 @@ let score = 0;
       el('finalBest').textContent = String(currentBest());
       el('finalLines').textContent = String(run.lines);
       el('finalCombo').textContent = String(run.maxCombo);
+      el('retryUndo').hidden = !run.undo;
     }
   }
 
@@ -594,6 +679,13 @@ let score = 0;
     const piece = PIECE_MAP[pieceId];
     if (!piece || !canPlace(run.board, pieceId, r0, c0)) return false;
 
+    // Cancel any pending clear animation timer so rapid placements never collide.
+    if (clearTimer) {
+      clearTimeout(clearTimer);
+      clearTimer = null;
+      clearingKeys = new Set();
+    }
+
     // Save single-step undo snapshot before mutating.
     run.undo = {
       board: cloneBoard(run.board),
@@ -601,6 +693,7 @@ let score = 0;
       score: run.score,
       combo: run.combo,
       maxCombo: run.maxCombo,
+      movesSinceClear: run.movesSinceClear || 0,
       lines: run.lines,
       rngState: run.rngState,
       status: run.status
@@ -616,6 +709,7 @@ let score = 0;
     const { units, cells } = findClears(run.board);
     if (units > 0) {
       run.combo += 1;
+      run.movesSinceClear = 0;
       if (run.combo > run.maxCombo) run.maxCombo = run.combo;
       run.lines += units;
       const bonus = units * 10 * run.combo + (units > 1 ? (units - 1) * 15 : 0);
@@ -623,7 +717,8 @@ let score = 0;
 
       clearingKeys = cells;
       renderAll();
-      showHint(run.combo > 1 ? t('comboHint', { n: run.combo }) : t('clearLineHint', { n: units }));
+      const baseHint = run.combo > 1 ? t('comboHint', { n: run.combo }) : t('clearLineHint', { n: units });
+      showHint(`${baseHint} · +${bonus}`);
       playWoodTone(run.combo > 1 ? 'combo' : 'clear');
 
       for (const idx of cells) {
@@ -631,13 +726,14 @@ let score = 0;
         const cc = idx % SIZE;
         run.board[rr][cc] = 0;
       }
-      clearTimeout(clearTimer);
       clearTimer = setTimeout(() => {
+        clearTimer = null;
         clearingKeys = new Set();
         renderBoard();
       }, 210);
     } else {
-      run.combo = 0;
+      run.movesSinceClear = (run.movesSinceClear || 0) + 1;
+      if (run.movesSinceClear >= 3) run.combo = 0;
       playWoodTone('place');
     }
 
@@ -665,26 +761,30 @@ let score = 0;
 
   function handleCellClick(r, c) {
     if (selectedSlot === -1) return;
-    if (placePiece(selectedSlot, r, c)) return;
-    // Allow tapping relative to center as well if direct top-left misses.
+    kbActive = false;
     const run = activeRun();
     const pieceId = run.tray[selectedSlot];
     if (!pieceId) return;
-    const dims = pieceDims(PIECE_MAP[pieceId]);
-    const cr = r - Math.floor(dims.rows / 2);
-    const cc = c - Math.floor(dims.cols / 2);
-    placePiece(selectedSlot, cr, cc);
+    // Match hover preview & drag center alignment first, fallback to direct top-left cell.
+    const [cr, cc] = centerAnchorForCell(pieceId, r, c);
+    if (placePiece(selectedSlot, cr, cc)) return;
+    placePiece(selectedSlot, r, c);
   }
 
   function handleUndo() {
     const run = activeRun();
     if (!run.undo) return;
+    if (clearTimer) {
+      clearTimeout(clearTimer);
+      clearTimer = null;
+    }
     const snap = run.undo;
     run.board = snap.board;
     run.tray = snap.tray;
     run.score = snap.score;
     run.combo = snap.combo;
     run.maxCombo = snap.maxCombo;
+    run.movesSinceClear = snap.movesSinceClear || 0;
     run.lines = snap.lines;
     run.rngState = snap.rngState;
     run.status = snap.status;
@@ -697,9 +797,18 @@ let score = 0;
   }
 
   function startNewRun() {
-    const day = store.mode === 'daily' ? (store.runs.daily.day || getTodayString()) : '';
-    if (store.mode === 'daily') store.runs.daily = createRun('daily', day);
-    else store.runs.endless = createRun('endless', '');
+    if (clearTimer) {
+      clearTimeout(clearTimer);
+      clearTimer = null;
+    }
+    if (store.mode === 'daily') {
+      const today = getTodayString();
+      const day = activeDailyDay || today;
+      if (day === today) store.runs.daily = createRun('daily', today);
+      else store.runs.dailyArchive[day] = createRun('daily', day);
+    } else {
+      store.runs.endless = createRun('endless', '');
+    }
     selectedSlot = -1;
     clearingKeys = new Set();
     saveStore();
@@ -707,6 +816,7 @@ let score = 0;
   }
 
   function requestNewGame() {
+    if (el('helpDialog').open) el('helpDialog').close();
     const run = activeRun();
     if (run.score === 0 && run.status === 'playing' && !run.undo) {
       startNewRun();
@@ -718,11 +828,18 @@ let score = 0;
   function switchMode(targetMode) {
     if (store.mode === targetMode) return;
     store.mode = targetMode;
-    if (targetMode === 'daily') {
-      const today = getTodayString();
-      if (store.runs.daily.day !== today) {
-        store.runs.daily = createRun('daily', today);
-      }
+    selectedSlot = -1;
+    clearingKeys = new Set();
+    saveStore();
+    renderAll();
+  }
+
+  function returnToTodayDaily() {
+    const today = getTodayString();
+    activeDailyDay = today;
+    store.mode = 'daily';
+    if (location.protocol !== 'file:' && location.hash) {
+      history.replaceState(null, '', location.pathname + location.search + '#mode=daily');
     }
     selectedSlot = -1;
     clearingKeys = new Set();
@@ -804,10 +921,12 @@ let score = 0;
       }
       renderTray();
     } else if (!st.active && !cancelled) {
-      // Short tap toggles selection for accessible tap-to-place & keyboard play.
+      // Short tap toggles selection for accessible tap-to-place play without showing kb-focus box.
       const run = activeRun();
       if (run.tray[st.slot] && run.status === 'playing') {
+        kbActive = false;
         selectedSlot = selectedSlot === st.slot ? -1 : st.slot;
+        clearPreviewClasses();
         renderBoard();
         renderTray();
       }
@@ -822,13 +941,16 @@ let score = 0;
       if (e.button && e.button !== 0) return;
       const run = activeRun();
       if (run.status === 'gameover' || !run.tray[i]) return;
+      kbActive = false;
       const isTouch = e.pointerType === 'touch' || e.pointerType === 'pen';
+      const dims = pieceDims(PIECE_MAP[run.tray[i]]);
+      const extraLift = isTouch && dims.rows >= 4 ? 4 : 0;
       dragState = {
         slot: i,
         pointerId: e.pointerId,
         startX: e.clientX,
         startY: e.clientY,
-        offsetY: isTouch ? TOUCH_OFFSET_Y : 0,
+        offsetY: isTouch ? TOUCH_OFFSET_Y + extraLift : 0,
         active: false
       };
       try { slotEl.setPointerCapture(e.pointerId); } catch {}
@@ -839,11 +961,15 @@ let score = 0;
     slotEl.addEventListener('keydown', e => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
+        e.stopPropagation();
         const run = activeRun();
         if (run.tray[i] && run.status === 'playing') {
           selectedSlot = selectedSlot === i ? -1 : i;
+          kbActive = selectedSlot !== -1;
           renderBoard();
           renderTray();
+          if (selectedSlot !== -1) showPreviewAt(selectedSlot, kbRow, kbCol);
+          else clearPreviewClasses();
         }
       }
     });
@@ -867,10 +993,10 @@ let score = 0;
       return;
     }
     if (selectedSlot === -1) return;
-    if (e.key === 'ArrowUp') { e.preventDefault(); kbRow = Math.max(0, kbRow - 1); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); kbRow = Math.min(SIZE - 1, kbRow + 1); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); kbCol = Math.max(0, kbCol - 1); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); kbCol = Math.min(SIZE - 1, kbCol + 1); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); kbActive = true; kbRow = Math.max(0, kbRow - 1); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); kbActive = true; kbRow = Math.min(SIZE - 1, kbRow + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); kbActive = true; kbCol = Math.max(0, kbCol - 1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); kbActive = true; kbCol = Math.min(SIZE - 1, kbCol + 1); }
     else if (e.key === 'Enter' || e.key === ' ') {
       if (document.activeElement?.classList?.contains('tray-slot')) return;
       e.preventDefault();
@@ -878,6 +1004,7 @@ let score = 0;
       return;
     } else if (e.key === 'Escape') {
       selectedSlot = -1;
+      kbActive = false;
       clearPreviewClasses();
       renderBoard();
       renderTray();
@@ -889,16 +1016,33 @@ let score = 0;
     showPreviewAt(selectedSlot, kbRow, kbCol);
   });
 
-  // Share (R053: main header + game-over summary).
+  // Share (R053 + R102: main header + game-over summary with stats & monospace board glyph).
+  function formatBoardGlyph(board) {
+    let hasFilled = false;
+    const rows = board.map(row => row.map(v => {
+      if (v > 0) hasFilled = true;
+      return v > 0 ? '■' : '□';
+    }).join(''));
+    return hasFilled ? rows.join('\n') : '';
+  }
+
   async function handleShare() {
     const run = activeRun();
+    const dayStr = run.day || activeDailyDay || getTodayString();
     const modeLabel = store.mode === 'daily'
-      ? t('shareDailyTag', { day: run.day || getTodayString() })
+      ? t('shareDailyTag', { day: dayStr })
       : t('endless');
     const url = store.mode === 'daily'
-      ? `${PUBLIC_URL}#mode=daily&day=${encodeURIComponent(run.day || getTodayString())}`
+      ? `${PUBLIC_URL}#mode=daily&day=${encodeURIComponent(dayStr)}`
       : PUBLIC_URL;
-    const text = `${t('shareSummary', { app: t('appName'), mode: modeLabel, score: run.score })}\n${url}`;
+    const parts = [
+      t('shareSummary', { app: t('appName'), mode: modeLabel, score: run.score }),
+      t('shareStats', { lines: run.lines, combo: run.maxCombo })
+    ];
+    const glyph = formatBoardGlyph(run.board);
+    if (glyph) parts.push(glyph);
+    parts.push(url);
+    const text = parts.join('\n');
     const fallbackBox = el('shareFallback');
     const fallbackText = el('shareText');
 
@@ -972,8 +1116,10 @@ let score = 0;
   el('help').onclick = () => el('helpDialog').showModal();
   el('share').onclick = handleShare;
   el('retryShare').onclick = handleShare;
+  el('retryUndo').onclick = handleUndo;
   el('modeEndless').onclick = () => switchMode('endless');
   el('modeDaily').onclick = () => switchMode('daily');
+  el('returnToday').onclick = returnToTodayDaily;
   el('undo').onclick = handleUndo;
   el('newGame').onclick = requestNewGame;
   el('retryBtn').onclick = startNewRun;
@@ -991,6 +1137,26 @@ let score = 0;
     errorBanner.hidden = true;
     try { renderAll(); } catch { history.go(0); }
   };
+
+  function applyHashNavigation() {
+    const hash = parseHashParams();
+    if (!hash.mode && !hash.day) return;
+    if (hash.day) {
+      const today = getTodayString();
+      activeDailyDay = hash.day;
+      if (hash.day !== today && !store.runs.dailyArchive[hash.day]) {
+        store.runs.dailyArchive[hash.day] = createRun('daily', hash.day);
+        store.runs.dailyArchive = pruneDailyArchive(store.runs.dailyArchive);
+      }
+    }
+    if (hash.mode) store.mode = hash.mode;
+    selectedSlot = -1;
+    kbActive = false;
+    clearingKeys = new Set();
+    saveStore();
+    renderAll();
+  }
+  window.addEventListener('hashchange', applyHashNavigation);
 
   // Save on lock screen / tab hide.
   document.addEventListener('visibilitychange', () => {

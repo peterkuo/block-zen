@@ -29,7 +29,7 @@
     <header>
       <div class="brand-group">
         <strong id="appTitle">Block Zen</strong>
-        <span class="meta-text" dir="ltr"><span id="version">v001 · Beta</span> <span class="byline">by TaiOne</span></span>
+        <span class="meta-text" dir="ltr"><span id="version">v002 · Beta</span> <span class="byline">by TaiOne</span></span>
       </div>
       <div class="header-actions">
         <button id="share" type="button" class="icon-btn" aria-label="Share">
@@ -53,6 +53,7 @@
       <div class="board-column">
         <div class="board-frame">
           <div id="board" class="board" role="grid" aria-label="9×9 block board"></div>
+          <span id="hintLine" class="hint-line" role="status" aria-live="polite"></span>
           <div id="gameover" class="gameover-overlay" hidden>
             <div class="gameover-card" role="region" aria-labelledby="gameoverTitle">
               <h2 id="gameoverTitle" data-text="noMoves">No moves left</h2>
@@ -74,6 +75,7 @@
                   <strong id="finalCombo" class="stat-num" dir="ltr">0</strong>
                 </div>
               </div>
+              <button id="retryUndo" type="button" class="secondary-btn retry-undo-btn" data-text="undoLast" hidden>Undo last move</button>
               <div class="gameover-actions">
                 <button id="retryShare" type="button" class="secondary-btn" data-text="shareScore">Share score</button>
                 <button id="retryBtn" type="button" class="primary-btn" data-text="playAgain">Play again</button>
@@ -101,19 +103,9 @@
                 <span data-text="daily">Daily</span>
               </button>
             </div>
-            <div class="utility-actions">
-              <button id="undo" type="button" class="icon-btn" aria-label="Undo" disabled>
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M9 14 4 9l5-5"></path>
-                  <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path>
-                </svg>
-              </button>
-              <button id="newGame" type="button" class="icon-btn" aria-label="New game">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
-                  <path d="M3 3v5h5"></path>
-                </svg>
-              </button>
+            <div id="dailyMeta" class="daily-meta" hidden>
+              <span id="seedLabel" class="seed-badge" dir="ltr"></span>
+              <button id="returnToday" type="button" class="return-today-btn" data-text="returnToday" hidden>Today</button>
             </div>
           </div>
 
@@ -131,13 +123,15 @@
               <output id="combo" class="stat-num combo-val" dir="ltr">—</output>
             </div>
           </div>
-          <div class="seed-row">
-            <span id="seedLabel" class="seed-badge" dir="ltr"></span>
-            <span id="hintLine" class="hint-line" role="status" aria-live="polite"></span>
-          </div>
         </section>
 
         <section id="tray" class="tray-panel" aria-label="Block tray">
+          <button id="undo" type="button" class="icon-btn tray-undo-btn" aria-label="Undo" disabled>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 14 4 9l5-5"></path>
+              <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path>
+            </svg>
+          </button>
           <button id="slot0" type="button" class="tray-slot" data-slot="0" aria-label="Piece 1"></button>
           <button id="slot1" type="button" class="tray-slot" data-slot="1" aria-label="Piece 2"></button>
           <button id="slot2" type="button" class="tray-slot" data-slot="2" aria-label="Piece 3"></button>
@@ -147,7 +141,7 @@
   </main>
 
   <div id="dragGhost" class="drag-ghost" aria-hidden="true" hidden></div>
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="toast" class="toast" popover="manual" role="status" aria-live="polite"></div>
 
   <dialog id="helpDialog" aria-labelledby="guide">
     <form method="dialog" class="dialog-header">
@@ -172,9 +166,10 @@
         <span data-text="soundLabel">Soft wood sound</span>
         <input id="soundToggle" type="checkbox">
       </label>
+      <button id="newGame" type="button" class="secondary-btn dialog-reset-btn" data-text="newGame">New game</button>
       <div id="shareFallback" class="share-fallback" hidden>
         <label for="shareText" data-text="shareFallbackLabel">Copy share text</label>
-        <textarea id="shareText" rows="2" readonly></textarea>
+        <textarea id="shareText" rows="5" readonly></textarea>
       </div>
     </div>
 

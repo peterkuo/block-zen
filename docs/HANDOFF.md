@@ -1,7 +1,7 @@
 # block-zen 專案交接
 
 ## 目標與使用情境
-- 顯示名稱：原木無重力方塊 / Block Zen（`v001 · Beta`）。
+- 顯示名稱：原木無重力方塊 / Block Zen（`v002 · Beta`）。
 - 核心定位：9×9 極簡木質／紙感棋盤（含 3×3 宮格淡線與交錯底色），單指拖曳下方 3 枚幾何積木進盤（觸控拖曳自動上偏 `40px` 防拇指遮擋），湊滿整行、整列或 3×3 宮格即無重力消除並累計連擊 Combo。零倒數計時、鎖屏自動存檔、無盡高分 PB 與每日開局種子挑戰。
 - 裝置優先順序：一般全裝置（行動裝置單手直握優先，橫向自動切換左右並排；桌面滑鼠拖曳／點擊與鍵盤方向鍵皆可用）。
 
@@ -54,11 +54,15 @@
 - Search Console：尚未設定（待另行確認）。
 
 ## 已測項目與結果、實機待測項目
-- `node tools/icons.mjs` & `node tools/offline.mjs`：PASS（產出 180/192/512 原木 3×3 PNG 圖示與零外連 `offline.html`）。
-- `node --test tools/verify.mjs`：PASS（18/18，涵蓋 18 語系、雙快取隔離、GoatCounter 隱私隔離、歷史封存相容性、離線單檔一致性、R042 署名與 40px 偏移）。
-- `node tools/stability-lint.mjs block-zen`：PASS（0 error, 1 warn：`app.js:913` `clipboard.writeText()` 實已包在 `try/catch` 內並有 textarea 降級）。
-- `node tools/stability-smoke.mjs block-zen`：PASS（5/5 gates）。
-- `node tools/smoke.mjs`：PASS（9×9 棋盤、放置計分、Undo、localStorage 重整還原、每日種子決定性、觸控拖曳 `40px` 上偏移實測、桌面 `1280×800` 與手機直橫向 `390×844` / `844×390` 無溢位、`de`／`ar` RTL、`file:// offline.html` 載入，0 console/page errors）。
+- **2026-12-26 `v002 · Beta`（依 `docs/REVIEW.md` 完成 Top 3 與關鍵 Bug 修繕）**：
+  - 瘦身 `.status-panel`（移除常駐 `.seed-row`，Daily 僅於模式列旁顯示日期徽章與歷史日期「回今日」按鈕，`#hintLine` 改為棋盤頂緣浮動輕提示），`#undo` 移入 `#tray` 左側拇指熱區（`≥ 44px`），`#newGame` 移入「？」設定區徹底遠離 `#undo`（落實 R099）；手機 `.board-frame` 高度扣除額由 `396px` 降至 `306px` 搶回棋盤面積，並於 `min-width: 780px` 開放桌機／平板橫向雙欄。
+  - 修復舊日分享連結 `#mode=daily&day=YYYY-MM-DD` 覆寫本地今日 Daily 進度的問題：新增 `runs.dailyArchive` 隔離保存歷史日期挑戰與 `hashchange` 即時切換，搭配 `#returnToday` 一鍵回今日；升級 `#share` 輸出戰績（消除區數、最高連擊）與 9×9 純文字等寬棋盤縮圖（`■`/`□`，落實 R102）。
+  - 修復點選／觸控誤亮 `(4,4)` `.kb-focus` 框（改為僅鍵盤導覽時顯示）；補齊鍵盤選取立即預覽（`e.stopPropagation()` 防冒泡誤放）與桌機滑鼠 Hover 棋盤中心對齊預覽；`#gameover` 新增 `#retryUndo` 最後一步救援按鈕；Combo 改為連續 3 步無消除才歸零並修復快手連消 `clearTimer` 互踩與溫潤微光動畫；升級 `#toast` 為 `popover="manual"` Top Layer（R098）；18 語系補齊 `returnToday`、`undoLast`、`shareStats`。
+- `node tools/offline.mjs`：PASS（重建 `v002` 零外鏈 `offline.html`）。
+- `node --test tools/verify.mjs`：PASS（18/18）。
+- `node tools/smoke.mjs`：PASS（含歷史日期存檔隔離、短點不誤亮 `kb-focus`、鍵盤立即預覽、R098 Toast Popover、40px 觸控偏移、桌機／手機直橫向、`de`/`ar` RTL、`file:// offline.html`，0 errors）。
+- `node C:\projects\webApp\webapp-kit\tools\stability-lint.mjs block-zen`：PASS（0 error, 0 warn）。
+- `node C:\projects\webApp\webapp-kit\tools\stability-smoke.mjs block-zen`：PASS（5/5 gates）。
 - 實機待測：iOS Safari 加入主畫面後頂端安全區清晰度、單手拇指 40px 偏移手感與靜音鍵行為；Android Chrome 安裝模式。
 
 ## 已知限制與下一步

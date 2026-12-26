@@ -195,9 +195,51 @@ async function run() {
     const dailyReloaded = await evalJs(`[0,1,2].map(i => document.getElementById('slot'+i).innerHTML).join('|')`);
     if (!dailyInfo.seed || dailyInfo.slots !== dailyReloaded) errors.push('daily seed not deterministic');
 
+    // Past daily share link must NOT overwrite today's in-progress daily run
+    const dailyIso = await evalJs(`(() => {
+      const slot = document.getElementById('slot0');
+      slot.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 3, pointerType: 'mouse', clientX: 50, clientY: 50 }));
+      slot.dispatchEvent(new PointerEvent('pointerup', { pointerId: 3, pointerType: 'mouse', clientX: 50, clientY: 50 }));
+      const kbFocusOnTap = document.querySelectorAll('.cell.kb-focus').length;
+      const cells = [...document.querySelectorAll('.cell')];
+      for (const c of cells) {
+        c.click();
+        if (Number(document.getElementById('score').textContent) > 0) break;
+      }
+      return { todayScore: Number(document.getElementById('score').textContent), kbFocusOnTap };
+    })()`);
+    if (dailyIso.kbFocusOnTap !== 0) errors.push('tap selection unexpectedly showed kb-focus: ' + dailyIso.kbFocusOnTap);
+    if (dailyIso.todayScore <= 0) errors.push('daily today placement failed');
+
+    await waitLoad(url + '#mode=daily&day=2025-01-01');
+    const pastCheck = await evalJs(`(() => {
+      const returnBtn = document.getElementById('returnToday');
+      const pastScore = Number(document.getElementById('score').textContent);
+      const returnVisible = !returnBtn.hidden;
+      returnBtn.click();
+      const restoredScore = Number(document.getElementById('score').textContent);
+      return { pastScore, returnVisible, restoredScore };
+    })()`);
+    if (!pastCheck.returnVisible || pastCheck.pastScore !== 0 || pastCheck.restoredScore !== dailyIso.todayScore) {
+      errors.push('past daily link overwrote today progress: ' + JSON.stringify({ dailyIso, pastCheck }));
+    }
+
+    // Keyboard selection immediately previews and highlights kb-focus
+    const kbCheck = await evalJs(`(() => {
+      const slot = document.getElementById('slot1');
+      slot.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      const focusCount = document.querySelectorAll('.cell.kb-focus').length;
+      const ghostCount = document.querySelectorAll('.cell.ghost-ok, .cell.ghost-bad').length;
+      const toastPopover = document.getElementById('toast').getAttribute('popover');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      return { focusCount, ghostCount, toastPopover };
+    })()`);
+    if (kbCheck.focusCount !== 1 || kbCheck.ghostCount === 0) errors.push('keyboard select missing immediate preview: ' + JSON.stringify(kbCheck));
+    if (kbCheck.toastPopover !== 'manual') errors.push('R098 #toast missing popover="manual"');
+
     // Touch 40px offset drag test
     const dragOffsetOk = await evalJs(`(() => {
-      const slot = document.getElementById('slot0');
+      const slot = [0, 1, 2].map(i => document.getElementById('slot' + i)).find(s => !s.classList.contains('empty'));
       const board = document.getElementById('board').getBoundingClientRect();
       const targetX = board.left + board.width / 2;
       const targetY = board.top + board.height / 2 + 40;
@@ -250,9 +292,10 @@ async function run() {
 
     // 4. Offline single-file HTML check via file://
     const offlinePath = join(root, 'offline.html');
+    const expectedRelease = readFileSync(join(root, 'version.js'), 'utf8').match(/RELEASE\s*=\s*'([^']+)'/)?.[1] || 'v002';
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await waitLoad(pathToFileURL(offlinePath).href);
-    const offlineRes = await evalJs(`({ cells: document.querySelectorAll('.cell').length, hasVersion: document.getElementById('version').textContent.includes('v001') })`);
+    const offlineRes = await evalJs(`({ cells: document.querySelectorAll('.cell').length, hasVersion: document.getElementById('version').textContent.includes(${JSON.stringify(expectedRelease)}) })`);
     if (offlineRes.cells !== 81 || !offlineRes.hasVersion) errors.push('offline.html broken: ' + JSON.stringify(offlineRes));
   } finally {
     cdp.close();
