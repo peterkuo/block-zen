@@ -71,3 +71,5 @@
   - 本機網路連線 `peterkuo.github.io:443` 暫時逾時（已透過 Pages API 確認 `ab8fe55` 為 `built`），待網路恢復後補測線上 `smoke.mjs --url` 與 4417 `--refresh`。
   - 公開目錄已入投遞佇列 `id: 14`，待 `webApps` 專屬窗口執行 `flush` 合併上線。
 - 下一步：待使用者實機體驗 iOS/Android 手感與 40px 偏移回饋；日後若移除 `Beta` 轉正，再依流程編 `v002` 並自動封存 `v001`。
+
+- 2026-12-27 (v003): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
