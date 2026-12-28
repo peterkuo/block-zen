@@ -17,9 +17,8 @@ const MIME = {
 
 function findBrowser() {
   const candidates = [
-    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
     '/usr/bin/google-chrome', '/usr/bin/chromium'
   ];
   return candidates.find(p => existsSync(p)) || null;
@@ -109,7 +108,7 @@ async function connectCdp(executable) {
 
 async function run() {
   const exe = findBrowser();
-  if (!exe) { console.error('FAIL smoke: no Chromium/Edge binary found'); process.exit(1); }
+  if (!exe) { console.error('FAIL smoke: no Chromium/Chrome binary found'); process.exit(1); }
   const { server, url } = await startServer();
   const cdp = await connectCdp(exe);
   const errors = [];
